@@ -1,0 +1,863 @@
+{# ═══ CARD MACRO ══════════════════════════════════════════════════════════════ #}
+{% macro render_card(article, rank, tab_id) %}
+{% set hn_points = article.metadata.get('hn_points', 0) %}
+{% set hn_url    = article.metadata.get('hn_url', '') %}
+{% set gh_stars  = article.metadata.get('github_stars_today', 0) %}
+{% set display_summary = article.ai_summary if article.ai_summary else article.summary %}
+{% set cat_info  = categories | selectattr('id', 'equalto', article.category_id) | first | default(none) %}
+{% set cat_color = cat_info.color if cat_info else '#6366f1' %}
+
+<div class="card"
+     data-lang="{{ article.language }}"
+     data-title="{{ article.title | e }}"
+     data-source="{{ article.source_name | e }}"
+     style="--cat: {{ cat_color }};">
+  <div class="card-accent"></div>
+  <div class="card-inner">
+
+    {# ── Rank ── #}
+    <div class="rank rank-{{ rank if rank <= 3 else 'n' }}">{{ rank }}</div>
+
+    {# ── Body ── #}
+    <div class="card-body">
+
+      {# Title row #}
+      <div class="title-row">
+        <h3 class="title">
+          <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+        </h3>
+        <span class="lang-pill lang-{{ article.language }}">{{ '中' if article.language == 'zh' else 'EN' }}</span>
+      </div>
+
+      {# Meta #}
+      <div class="meta">
+        <span class="meta-source">{{ article.source_name }}</span>
+        <span class="sep">·</span>
+        <span class="meta-time" data-published="{{ article.published_at }}">{{ article.published_at[:16] | replace('T',' ') }}</span>
+        {% if hn_points > 0 %}
+          <span class="sep">·</span><span class="hn-pts">▲ {{ hn_points }}</span>
+        {% endif %}
+        {% if gh_stars > 0 %}
+          <span class="sep">·</span><span class="gh-stars">★ {{ gh_stars }}</span>
+        {% endif %}
+        {% if tab_id == 'main' and cat_info %}
+          <span class="sep">·</span>
+          <span class="cat-tag" style="color:{{ cat_info.color }}">{{ cat_info.icon }} {{ cat_info.name }}</span>
+        {% endif %}
+      </div>
+
+      {# Summary #}
+      {% if display_summary %}
+      <p class="summary">{{ display_summary[:200] }}</p>
+      {% endif %}
+
+      {# Actions #}
+      <div class="actions">
+        {% if display_summary and display_summary | length > 120 %}
+        <button id="btn-{{ article.id }}" class="btn-expand" onclick="toggleDetail('{{ article.id }}')">
+          <svg class="chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <polyline points="2,4 6,8 10,4"/>
+          </svg>
+          展开详情
+        </button>
+        {% endif %}
+        <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer" class="btn-link">查看原文 →</a>
+        {% if hn_url %}<a href="{{ hn_url }}" target="_blank" rel="noopener noreferrer" class="btn-hn">HN 讨论</a>{% endif %}
+      </div>
+
+      {# Detail panel #}
+      <div id="detail-{{ article.id }}" class="detail-panel">
+        <div class="detail-body">
+          {% if article.ai_summary %}
+          <p class="detail-ai-label">✦ AI 摘要</p>
+          <p class="detail-ai-text">{{ article.ai_summary }}</p>
+          {% endif %}
+          {% if article.summary %}
+          <p class="detail-raw-label">原文摘要</p>
+          <p class="detail-raw-text">{{ article.summary[:500] }}</p>
+          {% endif %}
+          <div class="detail-footer">
+            <span>{{ article.source_name }}</span><span class="sep">·</span>
+            <span>{{ '中文' if article.language == 'zh' else '英文' }}</span><span class="sep">·</span>
+            <span>得分 {{ "%.3f" | format(article.score) }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今日新闻 · {{ generated_date }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ═══ Theme Tokens ════════════════════════════════════════════════════════════
+   All colours live here. Toggle by setting data-theme on <html>.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Light (default) ─────────────────────────────────────────────────────── */
+:root, [data-theme="light"] {
+  --page-bg:        #f1f3fb;
+  --orb1:           rgba(99,102,241,.13);
+  --orb2:           rgba(168,85,247,.09);
+  --orb3:           rgba(20,184,166,.08);
+
+  --header-bg:      rgba(248,249,255,.85);
+  --header-border:  rgba(0,0,40,.07);
+
+  /* cards */
+  --card-bg:        #ffffff;
+  --card-border:    rgba(0,0,40,.07);
+  --card-shadow:    0 1px 3px rgba(0,0,40,.06), 0 4px 12px rgba(0,0,40,.06);
+  --card-shadow-hover: 0 6px 20px rgba(0,0,40,.11), 0 16px 40px rgba(0,0,40,.08);
+  --card-shine:     rgba(255,255,255,.9);
+
+  /* text */
+  --t1:  #0f172a;   /* title */
+  --t2:  #334155;   /* body / summary */
+  --t3:  #64748b;   /* meta */
+  --t4:  #94a3b8;   /* muted / sep */
+  --link: #4f46e5;
+  --link-hover: #3730a3;
+
+  /* controls */
+  --ctrl-bg:        rgba(255,255,255,.80);
+  --ctrl-border:    rgba(0,0,40,.10);
+  --ctrl-bg-hover:  rgba(255,255,255,.95);
+  --ctrl-text:      #475569;
+  --ctrl-muted:     #94a3b8;
+
+  /* tabs */
+  --tab-text:       #64748b;
+  --tab-text-hover: #1e293b;
+  --tab-active-bg:  #ffffff;
+  --tab-active-text:#0f172a;
+  --tab-active-shadow: 0 2px 10px rgba(0,0,40,.10);
+
+  /* accent */
+  --accent:         #4f46e5;
+  --accent-glow:    rgba(79,70,229,.15);
+  --accent-pill-bg: rgba(79,70,229,.10);
+  --accent-pill-text:#4338ca;
+
+  /* badges */
+  --zh-bg:  rgba(220,38,38,.08);  --zh-t: #dc2626;
+  --en-bg:  rgba(79,70,229,.08);  --en-t: #4f46e5;
+
+  /* signals */
+  --hn-color:  #c2410c;
+  --gh-color:  #a16207;
+
+  /* detail panel */
+  --detail-bg:     rgba(248,249,255,.95);
+  --detail-border: rgba(0,0,40,.06);
+  --ai-label-color:#4f46e5;
+
+  /* rank */
+  --rank-n-bg:   rgba(0,0,40,.06);
+  --rank-n-text: #64748b;
+
+  /* input */
+  --input-bg:     rgba(255,255,255,.90);
+  --input-border: rgba(0,0,40,.12);
+  --input-focus-shadow: 0 0 0 3px rgba(79,70,229,.18);
+
+  --divider: rgba(0,0,40,.07);
+  --footer-text: #94a3b8;
+}
+
+/* ── Dark ─────────────────────────────────────────────────────────────────── */
+[data-theme="dark"] {
+  --page-bg:        #07070e;
+  --orb1:           rgba(99,102,241,.20);
+  --orb2:           rgba(168,85,247,.14);
+  --orb3:           rgba(20,184,166,.11);
+
+  --header-bg:      rgba(7,7,14,.80);
+  --header-border:  rgba(255,255,255,.07);
+
+  --card-bg:        rgba(255,255,255,.035);
+  --card-border:    rgba(255,255,255,.08);
+  --card-shadow:    0 1px 0 rgba(255,255,255,.05) inset, 0 4px 20px rgba(0,0,0,.40);
+  --card-shadow-hover: 0 1px 0 rgba(255,255,255,.10) inset, 0 10px 40px rgba(0,0,0,.60);
+  --card-shine:     rgba(255,255,255,.06);
+
+  --t1:  rgba(255,255,255,.93);
+  --t2:  rgba(255,255,255,.60);
+  --t3:  rgba(255,255,255,.38);
+  --t4:  rgba(255,255,255,.20);
+  --link: #a5b4fc;
+  --link-hover: #c7d2fe;
+
+  --ctrl-bg:        rgba(255,255,255,.06);
+  --ctrl-border:    rgba(255,255,255,.10);
+  --ctrl-bg-hover:  rgba(255,255,255,.10);
+  --ctrl-text:      rgba(255,255,255,.55);
+  --ctrl-muted:     rgba(255,255,255,.25);
+
+  --tab-text:       rgba(255,255,255,.35);
+  --tab-text-hover: rgba(255,255,255,.70);
+  --tab-active-bg:  rgba(255,255,255,.10);
+  --tab-active-text:rgba(255,255,255,.92);
+  --tab-active-shadow: 0 2px 12px rgba(0,0,0,.30);
+
+  --accent:         #818cf8;
+  --accent-glow:    rgba(129,140,248,.20);
+  --accent-pill-bg: rgba(129,140,248,.15);
+  --accent-pill-text:#a5b4fc;
+
+  --zh-bg:  rgba(252,165,165,.10); --zh-t: #fca5a5;
+  --en-bg:  rgba(165,180,252,.10); --en-t: #a5b4fc;
+
+  --hn-color:  #fb923c;
+  --gh-color:  #fbbf24;
+
+  --detail-bg:     rgba(0,0,0,.25);
+  --detail-border: rgba(255,255,255,.06);
+  --ai-label-color:#818cf8;
+
+  --rank-n-bg:   rgba(255,255,255,.08);
+  --rank-n-text: rgba(255,255,255,.30);
+
+  --input-bg:     rgba(255,255,255,.06);
+  --input-border: rgba(255,255,255,.10);
+  --input-focus-shadow: 0 0 0 3px rgba(129,140,248,.25);
+
+  --divider: rgba(255,255,255,.07);
+  --footer-text: rgba(255,255,255,.22);
+}
+
+/* ═══ Reset ═══════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+a { text-decoration: none; }
+
+body {
+  font-family: 'Inter','Noto Sans SC',system-ui,sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--t1);
+  background: var(--page-bg);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  transition: background .3s, color .3s;
+}
+
+/* Background orbs (fixed, no scroll) */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -5%,  var(--orb1) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 45% at 85% 85%,  var(--orb2) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 45% at 5%  65%,  var(--orb3) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+  transition: background .4s;
+}
+
+.page { position: relative; z-index: 1; }
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--ctrl-border); border-radius: 3px; }
+
+/* ═══ Header ══════════════════════════════════════════════════════════════ */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--header-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-bottom: 1px solid var(--header-border);
+  transition: background .3s, border-color .3s;
+}
+
+.header-row1 {
+  max-width: 1280px; margin: 0 auto;
+  padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+
+/* Logo */
+.logo { display: flex; align-items: baseline; gap: 10px; }
+.logo-mark {
+  font-size: 17px; font-weight: 700; letter-spacing: -.3px; color: var(--t1);
+  transition: color .3s;
+}
+.logo-mark em {
+  font-style: normal;
+  background: linear-gradient(135deg, #6366f1, #a78bfa);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.logo-date { font-size: 12px; color: var(--t3); font-weight: 400; transition: color .3s; }
+.count-pill {
+  font-size: 11px; font-weight: 600;
+  padding: 2px 9px; border-radius: 999px;
+  background: var(--accent-pill-bg);
+  color: var(--accent-pill-text);
+  border: 1px solid rgba(99,102,241,.15);
+  transition: background .3s, color .3s;
+}
+
+/* Controls */
+.controls { display: flex; align-items: center; gap: 8px; }
+
+.search-wrap { position: relative; }
+.search-input {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--t1);
+  font-family: inherit; font-size: 13px;
+  border-radius: 10px;
+  padding: 6px 12px 6px 32px;
+  width: 160px; outline: none;
+  transition: width .2s, box-shadow .2s, border-color .2s, background .3s;
+}
+.search-input::placeholder { color: var(--ctrl-muted); }
+.search-input:focus { width: 210px; box-shadow: var(--input-focus-shadow); border-color: var(--accent); }
+.search-icon {
+  position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+  width: 14px; height: 14px; color: var(--ctrl-muted); pointer-events: none;
+}
+
+.lang-filter {
+  display: flex;
+  background: var(--ctrl-bg);
+  border: 1px solid var(--ctrl-border);
+  border-radius: 10px; overflow: hidden;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  transition: background .3s, border-color .3s;
+}
+.lang-btn {
+  font-size: 12px; font-family: inherit; font-weight: 500;
+  padding: 5px 12px;
+  background: transparent; color: var(--tab-text);
+  border: none; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.lang-btn:hover { color: var(--tab-text-hover); }
+.lang-btn.active { background: var(--accent); color: #fff; }
+
+.theme-btn {
+  width: 32px; height: 32px; border-radius: 10px;
+  background: var(--ctrl-bg);
+  border: 1px solid var(--ctrl-border);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--ctrl-text);
+  transition: background .2s, color .2s, transform .1s, border-color .3s;
+}
+.theme-btn:hover { background: var(--ctrl-bg-hover); transform: scale(1.08); }
+.theme-btn svg { width: 15px; height: 15px; }
+
+/* Meta row */
+.header-meta {
+  max-width: 1280px; margin: 0 auto;
+  padding: 0 20px 8px;
+  display: flex; gap: 10px; flex-wrap: nowrap;
+  font-size: 11px; color: var(--t4);
+  overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+  transition: color .3s;
+}
+.header-meta::-webkit-scrollbar { display: none; }
+
+/* ═══ Tabs ════════════════════════════════════════════════════════════════ */
+.tabs-wrap {
+  max-width: 1280px; margin: 0 auto;
+  padding: 8px 20px 0;
+  border-top: 1px solid var(--divider);
+  transition: border-color .3s;
+}
+.tabs-row {
+  display: flex; gap: 3px;
+  overflow-x: auto; scrollbar-width: none; padding-bottom: 8px;
+}
+.tabs-row::-webkit-scrollbar { display: none; }
+
+.tab-btn {
+  display: flex; align-items: center; gap: 5px;
+  white-space: nowrap;
+  padding: 6px 13px;
+  border-radius: 9px;
+  font-size: 13px; font-weight: 500; font-family: inherit;
+  color: var(--tab-text);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s, border-color .15s;
+  flex-shrink: 0;
+}
+.tab-btn:hover { color: var(--tab-text-hover); background: var(--ctrl-bg); }
+.tab-btn.active {
+  color: var(--tab-active-text);
+  background: var(--tab-active-bg);
+  border-color: var(--card-border);
+  box-shadow: var(--tab-active-shadow);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.tab-count {
+  font-size: 11px; font-weight: 600;
+  padding: 1px 7px; border-radius: 999px;
+  background: var(--rank-n-bg);
+  color: var(--t4);
+  transition: background .15s, color .15s;
+}
+.tab-btn.active .tab-count { background: var(--accent-pill-bg); color: var(--accent-pill-text); }
+
+/* ═══ Content ═════════════════════════════════════════════════════════════ */
+main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 56px; }
+.tab-section { display: none; }
+.tab-section.active { display: block; }
+
+.cat-header {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 18px; padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider);
+  transition: border-color .3s;
+}
+.cat-icon { font-size: 22px; line-height: 1; }
+.cat-name { font-size: 17px; font-weight: 700; }
+.cat-sub { font-size: 12px; color: var(--t3); margin-top: 2px; transition: color .3s; }
+
+.empty { text-align: center; padding: 64px 0; color: var(--t4); }
+.empty-icon { font-size: 36px; margin-bottom: 10px; }
+.empty p { font-size: 13px; }
+
+/* ═══ Cards ═══════════════════════════════════════════════════════════════ */
+.cards { display: grid; gap: 10px; }
+
+.card {
+  position: relative;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  /* Lift animation — spring easing for natural feel */
+  transition:
+    transform  .22s cubic-bezier(.34,1.56,.64,1),
+    box-shadow .22s ease,
+    background .3s,
+    border-color .3s;
+  will-change: transform;
+}
+
+/* Top-edge specular highlight */
+.card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: var(--card-shine);
+  pointer-events: none;
+  transition: background .3s;
+}
+
+/* Hover: lift + bigger shadow */
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--card-shadow-hover);
+}
+
+/* Dark mode: also blur the card */
+[data-theme="dark"] .card {
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Left category accent */
+.card-accent {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--cat); opacity: .75;
+  border-radius: 14px 0 0 14px;
+  transition: opacity .2s;
+}
+.card:hover .card-accent { opacity: 1; }
+
+.card-inner {
+  display: flex; gap: 13px; align-items: flex-start;
+  padding: 14px 16px 14px 20px;
+}
+.card-body { flex: 1; min-width: 0; }
+
+/* ─── Rank badge ───────────────────────────────────────────────────────── */
+.rank {
+  flex-shrink: 0;
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800; letter-spacing: -.5px;
+}
+.rank-1 {
+  background: linear-gradient(145deg, #f59e0b, #d97706);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(245,158,11,.45);
+}
+.rank-2 {
+  background: linear-gradient(145deg, #94a3b8, #64748b);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(100,116,139,.35);
+}
+.rank-3 {
+  background: linear-gradient(145deg, #b45309, #92400e);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(180,83,9,.38);
+}
+.rank-n { background: var(--rank-n-bg); color: var(--rank-n-text); }
+
+/* ─── Title ────────────────────────────────────────────────────────────── */
+.title-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+.title {
+  font-size: 14px; font-weight: 700; line-height: 1.45;
+  color: var(--t1); flex: 1; min-width: 0;
+  transition: color .3s;
+}
+.title a { color: inherit; transition: color .15s; }
+.title a:hover { color: var(--link); }
+
+.lang-pill {
+  flex-shrink: 0;
+  font-size: 10px; font-weight: 700;
+  padding: 2px 7px; border-radius: 999px;
+  letter-spacing: .4px;
+  transition: background .3s, color .3s;
+}
+.lang-zh { background: var(--zh-bg); color: var(--zh-t); }
+.lang-en { background: var(--en-bg); color: var(--en-t); }
+
+/* ─── Meta ─────────────────────────────────────────────────────────────── */
+.meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  margin-top: 5px;
+  font-size: 12px; color: var(--t3);
+  transition: color .3s;
+}
+.meta-source { font-weight: 600; color: var(--t2); transition: color .3s; }
+.sep { color: var(--t4); opacity: .5; }
+.hn-pts  { color: var(--hn-color); font-weight: 600; }
+.gh-stars{ color: var(--gh-color); font-weight: 600; }
+.cat-tag { font-weight: 500; font-size: 11.5px; }
+
+/* ─── Summary ──────────────────────────────────────────────────────────── */
+.summary {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--t2);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color .3s;
+}
+
+/* ─── Actions ──────────────────────────────────────────────────────────── */
+.actions {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 10px;
+}
+.btn-expand {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 12px; font-family: inherit; font-weight: 600;
+  color: var(--accent);
+  background: none; border: none; cursor: pointer; padding: 0;
+  transition: color .15s, gap .15s;
+}
+.btn-expand:hover { gap: 6px; color: var(--link-hover); }
+.chevron {
+  width: 11px; height: 11px;
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1);
+}
+.btn-expand.open .chevron { transform: rotate(180deg); }
+
+.btn-link {
+  font-size: 12px; font-weight: 500; color: var(--t3);
+  transition: color .15s;
+}
+.btn-link:hover { color: var(--t1); }
+.btn-hn {
+  font-size: 11.5px; font-weight: 500; color: var(--hn-color);
+  opacity: .7; transition: opacity .15s;
+}
+.btn-hn:hover { opacity: 1; }
+
+/* ─── Detail panel ─────────────────────────────────────────────────────── */
+.detail-panel {
+  max-height: 0; overflow: hidden;
+  transition: max-height .32s cubic-bezier(.4,0,.2,1);
+}
+.detail-panel.open { max-height: 600px; }
+
+.detail-body {
+  margin-top: 10px;
+  padding: 13px 15px;
+  background: var(--detail-bg);
+  border: 1px solid var(--detail-border);
+  border-radius: 10px;
+  transition: background .3s, border-color .3s;
+}
+.detail-ai-label {
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px;
+  color: var(--ai-label-color); margin-bottom: 5px;
+  transition: color .3s;
+}
+.detail-ai-text { font-size: 13px; color: var(--t2); line-height: 1.6; transition: color .3s; }
+.detail-raw-label {
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px;
+  color: var(--t4); margin-top: 10px; margin-bottom: 5px;
+}
+.detail-raw-text { font-size: 12px; color: var(--t3); line-height: 1.6; transition: color .3s; }
+.detail-footer {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  font-size: 11px; color: var(--t4);
+  margin-top: 10px; padding-top: 9px;
+  border-top: 1px solid var(--detail-border);
+  transition: color .3s, border-color .3s;
+}
+
+/* ═══ Footer ══════════════════════════════════════════════════════════════ */
+footer {
+  border-top: 1px solid var(--divider);
+  padding: 20px;
+  transition: border-color .3s;
+}
+.footer-inner {
+  max-width: 1280px; margin: 0 auto;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  font-size: 11.5px; color: var(--footer-text);
+  transition: color .3s;
+}
+.footer-cats { display: flex; flex-wrap: wrap; gap: 12px; }
+.footer-cat { display: flex; align-items: center; gap: 5px; }
+.cat-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+/* ═══ Utilities ═══════════════════════════════════════════════════════════ */
+.hidden { display: none !important; }
+
+@media (max-width: 640px) {
+  .search-wrap { display: none; }
+  .logo-date { display: none; }
+  .header-row1 { padding: 10px 14px; }
+  .header-meta { padding: 0 14px 6px; }
+  .tabs-wrap { padding: 6px 14px 0; }
+  main { padding: 16px 12px 40px; }
+  .card-inner { padding: 12px 14px 12px 18px; }
+}
+</style>
+</head>
+
+<body>
+<div class="page">
+
+<!-- ═══ HEADER ════════════════════════════════════════════════════════════ -->
+<header class="header">
+  <div class="header-row1">
+    <div class="logo">
+      <span class="logo-mark"><em>今日</em>新闻</span>
+      <span class="logo-date">{{ generated_date }}</span>
+      <span class="count-pill">{{ total_articles }} 条</span>
+    </div>
+
+    <div class="controls">
+      <div class="search-wrap">
+        <svg class="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="search-box" class="search-input" type="text"
+          placeholder="搜索新闻…" oninput="filterArticles()" autocomplete="off">
+      </div>
+
+      <div class="lang-filter">
+        <button id="lang-all" class="lang-btn active" onclick="setLang('all')">全部</button>
+        <button id="lang-zh"  class="lang-btn"        onclick="setLang('zh')">中文</button>
+        <button id="lang-en"  class="lang-btn"        onclick="setLang('en')">EN</button>
+      </div>
+
+      <button class="theme-btn" onclick="toggleTheme()" title="切换主题">
+        <svg id="icon-dark" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+        </svg>
+        <svg id="icon-light" class="hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="header-meta">
+    <span>更新: {{ generated_at }}</span>
+    <span>·</span>
+    <span>{{ source_count }} 个来源</span>
+    <span>·</span>
+    <span>{{ category_count }} 个领域</span>
+    <span>·</span>
+    <span>过去24小时</span>
+  </div>
+
+  <div class="tabs-wrap">
+    <div class="tabs-row" id="category-tabs">
+      <button class="tab-btn active" onclick="switchTab('main',this)">
+        🏆 总榜 <span class="tab-count">{{ main_board|length }}</span>
+      </button>
+      {% for cat in categories %}
+      <button class="tab-btn" onclick="switchTab('{{ cat.id }}',this)">
+        {{ cat.icon }} {{ cat.name }}
+        <span class="tab-count">{{ cat_counts.get(cat.id,0) }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</header>
+
+<!-- ═══ MAIN ══════════════════════════════════════════════════════════════ -->
+<main>
+  <section id="tab-main" class="tab-section active">
+    <div class="cards" id="list-main">
+      {% for article in main_board %}{{ render_card(article, loop.index, 'main') }}{% endfor %}
+    </div>
+    {% if not main_board %}
+    <div class="empty"><div class="empty-icon">📭</div><p>暂无新闻</p></div>
+    {% endif %}
+  </section>
+
+  {% for cat in categories %}
+  <section id="tab-{{ cat.id }}" class="tab-section">
+    <div class="cat-header">
+      <span class="cat-icon">{{ cat.icon }}</span>
+      <div>
+        <div class="cat-name" style="color:{{ cat.color }}">{{ cat.name }}</div>
+        <div class="cat-sub">{{ cat.name_en }} · {{ cat_counts.get(cat.id,0) }} 条</div>
+      </div>
+    </div>
+    {% set cat_articles = ranked_by_category.get(cat.id, []) %}
+    <div class="cards" id="list-{{ cat.id }}">
+      {% for article in cat_articles %}{{ render_card(article, loop.index, cat.id) }}{% endfor %}
+    </div>
+    {% if not cat_articles %}
+    <div class="empty">
+      <div class="empty-icon">{{ cat.icon }}</div>
+      <p>该分类暂无新闻</p>
+      <p style="margin-top:4px;font-size:12px;opacity:.6">部分来源可能需要网络代理</p>
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</main>
+
+<!-- ═══ FOOTER ════════════════════════════════════════════════════════════ -->
+<footer>
+  <div class="footer-inner">
+    <span>每日 10:00 自动更新 · {{ generated_at }}</span>
+    <div class="footer-cats">
+      {% for cat in categories %}
+      <span class="footer-cat">
+        <span class="cat-dot" style="background:{{ cat.color }}"></span>{{ cat.name }}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+</footer>
+
+</div>
+
+<!-- ═══ SCRIPT ════════════════════════════════════════════════════════════ -->
+<script>
+let currentTab = 'main', currentLang = 'all';
+
+/* ── Theme ─────────────────────────────────────────────────────────────── */
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('icon-dark').classList.toggle('hidden',  t !== 'light');
+  document.getElementById('icon-light').classList.toggle('hidden', t !== 'dark');
+}
+
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem('theme', next); } catch(e) {}
+}
+
+// Restore persisted preference
+(function() {
+  try {
+    const saved = localStorage.getItem('theme');
+    if (saved) applyTheme(saved);
+  } catch(e) {}
+})();
+
+/* ── Tabs ──────────────────────────────────────────────────────────────── */
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id)?.classList.add('active');
+  btn.classList.add('active');
+  currentTab = id;
+  filterArticles();
+}
+
+/* ── Lang filter ───────────────────────────────────────────────────────── */
+function setLang(l) {
+  currentLang = l;
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('lang-' + l)?.classList.add('active');
+  filterArticles();
+}
+
+/* ── Search + lang ─────────────────────────────────────────────────────── */
+function filterArticles() {
+  const q = (document.getElementById('search-box')?.value || '').toLowerCase().trim();
+  document.getElementById('list-' + currentTab)?.querySelectorAll('.card').forEach(c => {
+    const langOk   = currentLang === 'all' || c.dataset.lang === currentLang;
+    const searchOk = !q || (c.dataset.title||'').toLowerCase().includes(q)
+                        || (c.dataset.source||'').toLowerCase().includes(q);
+    c.style.display = (langOk && searchOk) ? '' : 'none';
+  });
+}
+
+/* ── Detail expand ─────────────────────────────────────────────────────── */
+function toggleDetail(id) {
+  const panel = document.getElementById('detail-' + id);
+  const btn   = document.getElementById('btn-' + id);
+  if (!panel) return;
+  const open = panel.classList.toggle('open');
+  if (btn) {
+    btn.classList.toggle('open', open);
+    // Update text node (last child)
+    const last = btn.lastChild;
+    if (last && last.nodeType === 3) last.textContent = open ? ' 收起' : ' 展开详情';
+  }
+}
+
+/* ── Relative time ─────────────────────────────────────────────────────── */
+function formatAge(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1)  return '刚刚';
+  if (m < 60) return m + ' 分钟前';
+  const h = Math.round(m / 60);
+  if (h < 24) return h + ' 小时前';
+  return Math.round(h / 24) + ' 天前';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-published]').forEach(el => {
+    el.textContent = formatAge(el.dataset.published);
+  });
+  setInterval(() => {
+    document.querySelectorAll('[data-published]').forEach(el => {
+      el.textContent = formatAge(el.dataset.published);
+    });
+  }, 60000);
+});
+</script>
+</body>
+</html>

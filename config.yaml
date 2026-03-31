@@ -1,0 +1,508 @@
+# ─── Daily News Aggregator Configuration ──────────────────────────────────────
+# Add/remove categories or sources freely. No code changes needed.
+
+settings:
+  output_dir: output
+  cache_dir: cache
+  max_articles_per_source: 15       # cap per feed to prevent one source dominating
+  max_articles_per_category: 30     # shown in each category tab
+  max_articles_main_board: 50       # shown in 总榜
+  lookback_hours: 24
+  request_timeout_seconds: 12
+  user_agent: "DailyNewsBot/1.0"
+  concurrent_fetches: 8
+
+# ─── Claude API (optional summarization) ─────────────────────────────────────
+claude:
+  enabled: false           # set true + export ANTHROPIC_API_KEY to enable
+  model: "claude-haiku-4-5-20251001"
+  max_tokens: 120
+  summarize_top_n: 30      # only summarize top-N articles per run (cost control)
+  language: "zh"           # output language for AI summaries: "zh" or "en"
+
+# ─── Scoring weights ──────────────────────────────────────────────────────────
+scoring:
+  recency_half_life_hours: 12   # score halves every 12 hours
+  source_tiers:
+    tier1: 2.0
+    tier2: 1.5
+    tier3: 1.0
+  hn_points_weight: 0.008
+  github_stars_weight: 0.003
+
+# ─── Categories ───────────────────────────────────────────────────────────────
+# Each category: id, name, icon, enabled, sources[]
+# Source fields: type (rss/api), name, url/provider, tier (tier1/tier2/tier3), language (zh/en)
+
+categories:
+
+  - id: economics
+    name: "经济/金融"
+    name_en: "Economics"
+    icon: "📈"
+    color: "#10b981"
+    enabled: true
+    sources:
+      - type: rss
+        name: "Reuters Business"
+        url: "https://feeds.reuters.com/reuters/businessNews"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "MarketWatch"
+        url: "https://feeds.marketwatch.com/marketwatch/topstories/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "The Economist Finance"
+        url: "https://www.economist.com/finance-and-economics/rss.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Financial Times"
+        url: "https://www.ft.com/rss/home/uk"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "财新网"
+        url: "https://www.caixin.com/rss/rss.xml"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "第一财经"
+        url: "https://www.yicai.com/rss"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "财联社"
+        url: "https://www.cls.cn/rss.xml"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "界面新闻财经"
+        url: "https://www.jiemian.com/lists/RSS.xml"
+        tier: tier2
+        language: zh
+
+  - id: technology
+    name: "科技"
+    name_en: "Technology"
+    icon: "💻"
+    color: "#3b82f6"
+    enabled: true
+    sources:
+      - type: rss
+        name: "Ars Technica"
+        url: "https://feeds.arstechnica.com/arstechnica/index"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "The Verge"
+        url: "https://www.theverge.com/rss/index.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Wired"
+        url: "https://www.wired.com/feed/rss"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "TechCrunch"
+        url: "https://techcrunch.com/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "MIT Technology Review"
+        url: "https://www.technologyreview.com/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "36氪"
+        url: "https://36kr.com/feed"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "虎嗅"
+        url: "https://www.huxiu.com/rss/0.xml"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "IT之家"
+        url: "https://www.ithome.com/rss/"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "少数派"
+        url: "https://sspai.com/feed"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "极客公园"
+        url: "https://www.geekpark.net/rss"
+        tier: tier2
+        language: zh
+
+  - id: f1
+    name: "F1赛车"
+    name_en: "Formula 1"
+    icon: "🏎️"
+    color: "#ef4444"
+    enabled: true
+    sources:
+      - type: rss
+        name: "Autosport F1"
+        url: "https://www.autosport.com/rss/feed/f1"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "RaceFans"
+        url: "https://www.racefans.net/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "The Race"
+        url: "https://the-race.com/formula-1/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Motorsport.com F1"
+        url: "https://www.motorsport.com/rss/f1/news/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "PlanetF1"
+        url: "https://www.planetf1.com/feed/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "F1 Gate"
+        url: "https://f1-gate.com/feed"
+        tier: tier3
+        language: en
+
+  - id: tesla
+    name: "Tesla"
+    name_en: "Tesla"
+    icon: "⚡"
+    color: "#e11d48"
+    enabled: true
+    sources:
+      - type: rss
+        name: "Electrek Tesla"
+        url: "https://electrek.co/tag/tesla/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "InsideEVs Tesla"
+        url: "https://insideevs.com/tag/tesla/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Tesla North"
+        url: "https://teslanorth.ca/feed/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "CleanTechnica Tesla"
+        url: "https://cleantechnica.com/tag/tesla/feed/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "36氪"
+        url: "https://36kr.com/feed"
+        tier: tier1
+        language: zh
+        filter_keywords: ["特斯拉", "Tesla"]
+
+  - id: cars
+    name: "新车/汽车"
+    name_en: "Automobiles"
+    icon: "🚗"
+    color: "#f59e0b"
+    enabled: true
+    sources:
+      - type: rss
+        name: "Car and Driver"
+        url: "https://www.caranddriver.com/rss/all.xml/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Motor Trend"
+        url: "https://www.motortrend.com/feeds/all/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Autoblog"
+        url: "https://www.autoblog.com/rss.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Road & Track"
+        url: "https://www.roadandtrack.com/rss/all.xml/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "Electrek EVs"
+        url: "https://electrek.co/feed/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "汽车之家"
+        url: "https://www.autohome.com.cn/rss/news.xml"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "易车"
+        url: "https://www.yiche.com/news/rss.aspx"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "爱卡汽车"
+        url: "https://www.xcar.com.cn/news/rss.xml"
+        tier: tier2
+        language: zh
+
+  - id: electronics
+    name: "消费电子"
+    name_en: "Electronics"
+    icon: "📱"
+    color: "#8b5cf6"
+    enabled: true
+    sources:
+      - type: rss
+        name: "The Verge"
+        url: "https://www.theverge.com/rss/index.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Engadget"
+        url: "https://www.engadget.com/rss.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "CNET News"
+        url: "https://www.cnet.com/rss/news/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "AnandTech"
+        url: "https://www.anandtech.com/rss/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "Tom's Hardware"
+        url: "https://www.tomshardware.com/feeds/all"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "IT之家"
+        url: "https://www.ithome.com/rss/"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "中关村在线"
+        url: "https://news.zol.com.cn/rss.xml"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "什么值得买"
+        url: "https://post.smzdm.com/hot/feed/"
+        tier: tier2
+        language: zh
+
+  - id: opensource
+    name: "开源/开发者"
+    name_en: "Open Source"
+    icon: "⚙️"
+    color: "#06b6d4"
+    enabled: true
+    sources:
+      - type: api
+        name: "HackerNews Top"
+        provider: hackernews
+        tier: tier1
+        language: en
+      - type: api
+        name: "GitHub Trending"
+        provider: github_trending
+        tier: tier1
+        language: en
+      - type: rss
+        name: "GitHub Blog"
+        url: "https://github.blog/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Dev.to"
+        url: "https://dev.to/feed"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "InfoQ"
+        url: "https://feed.infoq.com/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "开源中国"
+        url: "https://www.oschina.net/news/rss"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "InfoQ中文"
+        url: "https://www.infoq.cn/feed"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "SegmentFault"
+        url: "https://segmentfault.com/feeds"
+        tier: tier2
+        language: zh
+
+  - id: ai
+    name: "AI/人工智能"
+    name_en: "Artificial Intelligence"
+    icon: "🤖"
+    color: "#f97316"
+    enabled: true
+    sources:
+      - type: rss
+        name: "VentureBeat AI"
+        url: "https://venturebeat.com/category/ai/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "MIT Tech Review AI"
+        url: "https://www.technologyreview.com/feed/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Hugging Face Blog"
+        url: "https://huggingface.co/blog/feed.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "OpenAI Blog"
+        url: "https://openai.com/blog/rss.xml"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Google DeepMind Blog"
+        url: "https://deepmind.google/blog/rss.xml"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "The Gradient"
+        url: "https://thegradient.pub/rss/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "机器之心"
+        url: "https://www.jiqizhixin.com/rss"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "量子位"
+        url: "https://www.qbitai.com/feed"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "新智元"
+        url: "https://www.atyun.com/feed/"
+        tier: tier2
+        language: zh
+
+  - id: chinese_tech
+    name: "国内科技"
+    name_en: "Chinese Tech"
+    icon: "🇨🇳"
+    color: "#ec4899"
+    enabled: true
+    sources:
+      - type: rss
+        name: "36氪"
+        url: "https://36kr.com/feed"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "虎嗅"
+        url: "https://www.huxiu.com/rss/0.xml"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "钛媒体"
+        url: "https://www.tmtpost.com/feed"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "爱范儿"
+        url: "https://www.ifanr.com/feed"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "雷科技"
+        url: "https://www.leikeji.com/feed"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "TechNode"
+        url: "https://technode.com/feed/"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "KrASIA"
+        url: "https://kr-asia.com/feed"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "SCMP Tech"
+        url: "https://www.scmp.com/rss/5/feed"
+        tier: tier1
+        language: en
+
+  - id: stocks
+    name: "股市行情"
+    name_en: "Stock Markets"
+    icon: "💹"
+    color: "#14b8a6"
+    enabled: true
+    sources:
+      - type: rss
+        name: "Reuters Markets"
+        url: "https://feeds.reuters.com/reuters/businessNews"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "MarketWatch Markets"
+        url: "https://feeds.marketwatch.com/marketwatch/marketpulse/"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Yahoo Finance"
+        url: "https://finance.yahoo.com/news/rssindex"
+        tier: tier1
+        language: en
+      - type: rss
+        name: "Seeking Alpha"
+        url: "https://seekingalpha.com/market_currents.xml"
+        tier: tier2
+        language: en
+      - type: rss
+        name: "东方财富"
+        url: "https://feed.eastmoney.com/news/cat_1.xml"
+        tier: tier1
+        language: zh
+      - type: rss
+        name: "金融界"
+        url: "https://www.jrj.com.cn/rss.xml"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "雪球"
+        url: "https://xueqiu.com/hq/rss"
+        tier: tier2
+        language: zh
+      - type: rss
+        name: "同花顺财经"
+        url: "https://news.10jqka.com.cn/rss"
+        tier: tier2
+        language: zh
